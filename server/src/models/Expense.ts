@@ -7,6 +7,8 @@ const splitSchema = new Schema(
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
     // This person's share, in paise
     owedPaise: { type: Number, required: true, min: 0 },
+    // What was entered for this person: their percentage or number of shares. Lets the split be edited later.
+    value: { type: Number },
   },
   { _id: false },
 );
@@ -40,7 +42,7 @@ export const toPublicExpense = (e: {
   amountPaise: number;
   splitType?: string | null;
   paidBy: Named;
-  splits: { user: Named; owedPaise: number }[];
+  splits: { user: Named; owedPaise: number; value?: number | null }[];
   date: Date;
   createdBy: Types.ObjectId;
 }) => ({
@@ -49,7 +51,11 @@ export const toPublicExpense = (e: {
   amountPaise: e.amountPaise,
   splitType: e.splitType ?? "equal",
   paidBy: toLiteUser(e.paidBy),
-  splits: e.splits.map((s) => ({ user: toLiteUser(s.user), owedPaise: s.owedPaise })),
+  splits: e.splits.map((s) => ({
+    user: toLiteUser(s.user),
+    owedPaise: s.owedPaise,
+    ...(s.value != null && { value: s.value }),
+  })),
   date: e.date,
   createdBy: String(e.createdBy),
 });

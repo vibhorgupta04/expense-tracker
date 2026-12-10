@@ -14,8 +14,11 @@ function assertUnique(users: string[]) {
   if (new Set(users).size !== users.length) throw new HttpError(400, "Each person can only appear once in a split");
 }
 
+/** A split, plus the percentage or shares it was worked out from (so the expense can be edited later). */
+export type StoredSplit = Split & { value?: number };
+
 /** Turns a split description into how many paise each person owes. Throws a 400 if it doesn't add up. */
-export function computeSplits(totalPaise: number, input: SplitInput): Split[] {
+export function computeSplits(totalPaise: number, input: SplitInput): StoredSplit[] {
   switch (input.splitType) {
     case "equal":
       return splitEqual(totalPaise, [...new Set(input.participants)]);
@@ -40,7 +43,7 @@ export function computeSplits(totalPaise: number, input: SplitInput): Split[] {
       const total = sum(bps);
       if (total !== 10000) throw new HttpError(400, `Percentages must add up to 100% (they add up to ${total / 100}%)`);
       const owed = allocateProportional(totalPaise, bps);
-      return input.percentages.map((p, i) => ({ user: p.user, owedPaise: owed[i] }));
+      return input.percentages.map((p, i) => ({ user: p.user, owedPaise: owed[i], value: p.percent }));
     }
 
     case "shares": {
@@ -48,7 +51,7 @@ export function computeSplits(totalPaise: number, input: SplitInput): Split[] {
       const weights = input.shares.map((s) => s.shares);
       if (sum(weights) <= 0) throw new HttpError(400, "Give at least one person a share");
       const owed = allocateProportional(totalPaise, weights);
-      return input.shares.map((s, i) => ({ user: s.user, owedPaise: owed[i] }));
+      return input.shares.map((s, i) => ({ user: s.user, owedPaise: owed[i], value: s.shares }));
     }
   }
 }

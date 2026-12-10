@@ -1,6 +1,6 @@
 import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ErrorText } from '@/components/error-text';
@@ -61,15 +61,16 @@ function myShareLine(expense: Expense, myId: string) {
   return share > 0 ? `you owe ${formatINR(share)}` : 'not involved';
 }
 
-function ExpenseRow({ expense, myId, canDelete, onDelete }: {
+function ExpenseRow({ groupId, expense, myId, canModify, onDelete }: {
+  groupId: string;
   expense: Expense;
   myId: string;
-  canDelete: boolean;
+  canModify: boolean;
   onDelete: () => void;
 }) {
   const payer = expense.paidBy.id === myId ? 'You' : expense.paidBy.name;
 
-  return (
+  const row = (
     <ThemedView type="backgroundElement" style={styles.expenseRow}>
       <View style={styles.expenseText}>
         <ThemedText type="default" numberOfLines={1}>
@@ -83,8 +84,17 @@ function ExpenseRow({ expense, myId, canDelete, onDelete }: {
           {myShareLine(expense, myId)}
         </ThemedText>
       </View>
-      {canDelete && <Button title="Delete" variant="secondary" onPress={onDelete} style={styles.smallButton} />}
+      {canModify && <Button title="Delete" variant="secondary" onPress={onDelete} style={styles.smallButton} />}
     </ThemedView>
+  );
+
+  if (!canModify) return row;
+  return (
+    <Link href={{ pathname: '/group/[id]/expense/[expenseId]', params: { id: groupId, expenseId: expense.id } }} asChild>
+      <Pressable accessibilityRole="button" accessibilityHint="Opens the expense to edit it" style={({ pressed }) => pressed && styles.pressed}>
+        {row}
+      </Pressable>
+    </Link>
   );
 }
 
@@ -208,9 +218,10 @@ export default function GroupOverviewScreen() {
         expenses.data.map((expense) => (
           <ExpenseRow
             key={expense.id}
+            groupId={id}
             expense={expense}
             myId={myId}
-            canDelete={isOwner || expense.createdBy === myId}
+            canModify={isOwner || expense.createdBy === myId}
             onDelete={() => onDelete(expense)}
           />
         ))
@@ -244,4 +255,5 @@ const styles = StyleSheet.create({
   expenseRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three },
   expenseText: { flex: 1, gap: Spacing.half },
   smallButton: { minHeight: 36, paddingHorizontal: Spacing.three },
+  pressed: { opacity: 0.7 },
 });

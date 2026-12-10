@@ -12,6 +12,7 @@ export default function AppLayout() {
       <Stack.Screen name="group/[id]/members" options={{ title: 'Members' }} />
       <Stack.Screen name="group/[id]/settle-up" options={{ title: 'Settle up' }} />
       <Stack.Screen name="group/[id]/add-expense" options={{ title: 'Add expense' }} />
+      <Stack.Screen name="group/[id]/expense/[expenseId]" options={{ title: 'Edit expense' }} />
     </Stack>
   );
 }

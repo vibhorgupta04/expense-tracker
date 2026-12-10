@@ -77,16 +77,39 @@ expensesRouter.get("/expenses", async (req, res) => {
   res.json({ expenses: expenses.map((e) => toPublicExpense(e as unknown as Parameters<typeof toPublicExpense>[0])) });
 });
 
+type Group = Awaited<ReturnType<typeof memberGroup>>;
+type Body = z.infer<typeof createSchema>;
+
+/**
+ * Everyone on an expense must be in the group. When editing, people already on the expense
+ * may stay even if they've since left the group, so old expenses can still be corrected.
+ */
+function assertPeopleAllowed(group: Group, body: Body, alreadyOnExpense: string[] = []) {
+  const allowed = new Set([...group.members.map((m) => String(m._id)), ...alreadyOnExpense]);
+  for (const id of [body.paidBy, ...splitUsers(body)]) {
+    if (!allowed.has(id)) throw new HttpError(400, "Everyone on an expense must be a member of the group");
+  }
+}
+
+async function findExpense(group: Group, expenseId: string) {
+  const expense = await Expense.findOne({ _id: objectId(expenseId, "Expense not found"), groupId: group._id });
+  if (!expense) throw new HttpError(404, "Expense not found");
+  return expense;
+}
+
+/** The person who added an expense, or the group owner, can change or delete it. */
+function assertCanModify(group: Group, expense: { createdBy: unknown }, userId: string, action: "edit" | "delete") {
+  if (String(expense.createdBy) !== userId && String(group.createdBy) !== userId) {
+    throw new HttpError(403, `Only the person who added this expense or the group owner can ${action} it`);
+  }
+}
+
 expensesRouter.post("/expenses", async (req, res) => {
   const body = createSchema.parse(req.body);
   const group = await memberGroup(groupIdOf(req), req.userId!);
 
   const splits = computeSplits(body.amountPaise, body);
-
-  const memberIds = new Set(group.members.map((m) => String(m._id)));
-  for (const id of [body.paidBy, ...splitUsers(body)]) {
-    if (!memberIds.has(id)) throw new HttpError(400, "Everyone on an expense must be a member of the group");
-  }
+  assertPeopleAllowed(group, body);
 
   const expense = await Expense.create({
     groupId: group._id,
@@ -102,15 +125,39 @@ expensesRouter.post("/expenses", async (req, res) => {
   res.status(201).json({ expense: await loadPublic(expense._id) });
 });
 
-// The person who added an expense, or the group owner, can delete it.
+expensesRouter.get("/expenses/:expenseId", async (req, res) => {
+  const group = await memberGroup(groupIdOf(req), req.userId!);
+  const expense = await findExpense(group, String(req.params.expenseId));
+  res.json({ expense: await loadPublic(expense._id) });
+});
+
+// Replaces the expense's details and split. Leaving out `date` keeps the current one.
+expensesRouter.put("/expenses/:expenseId", async (req, res) => {
+  const body = createSchema.parse(req.body);
+  const group = await memberGroup(groupIdOf(req), req.userId!);
+  const expense = await findExpense(group, String(req.params.expenseId));
+  assertCanModify(group, expense, req.userId!, "edit");
+
+  const splits = computeSplits(body.amountPaise, body);
+  assertPeopleAllowed(group, body, [String(expense.paidBy), ...expense.splits.map((s) => String(s.user))]);
+
+  expense.set({
+    description: body.description,
+    amountPaise: body.amountPaise,
+    paidBy: body.paidBy,
+    splitType: body.splitType,
+    splits,
+    ...(body.date && { date: body.date }),
+  });
+  await expense.save();
+
+  res.json({ expense: await loadPublic(expense._id) });
+});
+
 expensesRouter.delete("/expenses/:expenseId", async (req, res) => {
   const group = await memberGroup(groupIdOf(req), req.userId!);
-  const expense = await Expense.findOne({ _id: objectId(String(req.params.expenseId), "Expense not found"), groupId: group._id });
-  if (!expense) throw new HttpError(404, "Expense not found");
-
-  if (String(expense.createdBy) !== req.userId && String(group.createdBy) !== req.userId) {
-    throw new HttpError(403, "Only the person who added this expense or the group owner can delete it");
-  }
+  const expense = await findExpense(group, String(req.params.expenseId));
+  assertCanModify(group, expense, req.userId!, "delete");
   await expense.deleteOne();
   res.status(204).end();
 });

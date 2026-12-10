@@ -1,4 +1,4 @@
-import { allocateProportional, formatINR, parseRupees } from '@/lib/money';
+import { allocateProportional, formatINR, paiseToInput, parseRupees } from '@/lib/money';
 
 export type SplitType = 'equal' | 'exact' | 'percent' | 'shares';
 
@@ -25,6 +25,25 @@ export type SplitDraft = {
 };
 
 type Member = { id: string; name: string };
+
+type SavedSplit = { user: { id: string }; owedPaise: number; value?: number };
+
+/**
+ * Rebuilds a draft from a saved expense, for editing. Percent and shares expenses saved before
+ * the entered values were stored come back as exact amounts, which gives the same result.
+ */
+export function draftFromSplits(splitType: SplitType, splits: SavedSplit[]): SplitDraft {
+  if (splitType === 'equal') return { type: 'equal', participants: splits.map((s) => s.user.id), values: {} };
+
+  // Blank means "not included", so people on 0 are left blank.
+  const fill = (text: (s: SavedSplit) => string | null) =>
+    Object.fromEntries(splits.flatMap((s) => (text(s) === null ? [] : [[s.user.id, text(s)!]])));
+
+  if (splitType !== 'exact' && splits.every((s) => s.value != null)) {
+    return { type: splitType, participants: [], values: fill((s) => (s.value! > 0 ? String(s.value) : null)) };
+  }
+  return { type: 'exact', participants: [], values: fill((s) => (s.owedPaise > 0 ? paiseToInput(s.owedPaise) : null)) };
+}
 
 export type SplitResult = {
   /** Present when the split is complete and adds up. */

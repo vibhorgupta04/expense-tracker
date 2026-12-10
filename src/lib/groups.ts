@@ -20,7 +20,8 @@ export type Expense = {
   amountPaise: number;
   splitType: SplitType;
   paidBy: LiteUser;
-  splits: { user: LiteUser; owedPaise: number }[];
+  /** `value` is the percentage or shares entered, for percent and shares splits. */
+  splits: { user: LiteUser; owedPaise: number; value?: number }[];
   date: string;
   createdBy: string;
 };
@@ -129,6 +130,26 @@ export function useAddExpense(groupId: string) {
   return useMutation({
     mutationFn: async (input: NewExpense) =>
       (await api<{ expense: Expense }>(`/groups/${groupId}/expenses`, { method: 'POST', body: input })).expense,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+  });
+}
+
+/** One expense. Starts from the group's expense list if it's already loaded. */
+export function useExpense(groupId: string, expenseId: string) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: [...groupKeys.expenses(groupId), expenseId],
+    queryFn: async () => (await api<{ expense: Expense }>(`/groups/${groupId}/expenses/${expenseId}`)).expense,
+    initialData: () => queryClient.getQueryData<Expense[]>(groupKeys.expenses(groupId))?.find((e) => e.id === expenseId),
+    initialDataUpdatedAt: () => queryClient.getQueryState(groupKeys.expenses(groupId))?.dataUpdatedAt,
+  });
+}
+
+export function useUpdateExpense(groupId: string, expenseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewExpense) =>
+      (await api<{ expense: Expense }>(`/groups/${groupId}/expenses/${expenseId}`, { method: 'PUT', body: input })).expense,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
   });
 }
