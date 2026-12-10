@@ -3,11 +3,30 @@
 export type Split = { user: string; owedPaise: number };
 export type Debt = { from: string; to: string; amountPaise: number };
 
-/** Splits `totalPaise` equally. The leftover paise go one each to the first participants, so shares always add up. */
+/**
+ * Splits `totalPaise` in proportion to `weights` using the largest-remainder method:
+ * everyone gets the rounded-down share, then the leftover paise go one each to the people
+ * with the biggest fractional remainders (ties: earlier in the list). Shares always add up exactly.
+ */
+export function allocateProportional(totalPaise: number, weights: number[]): number[] {
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const shares = weights.map((w) => Math.floor((totalPaise * w) / totalWeight));
+  const remainders = weights.map((w, i) => ({ i, r: (totalPaise * w) % totalWeight }));
+
+  let leftover = totalPaise - shares.reduce((a, b) => a + b, 0);
+  remainders.sort((a, b) => b.r - a.r || a.i - b.i);
+  for (const { i } of remainders) {
+    if (leftover <= 0) break;
+    shares[i] += 1;
+    leftover -= 1;
+  }
+  return shares;
+}
+
+/** Splits `totalPaise` equally. The leftover paise go one each to the first participants. */
 export function splitEqual(totalPaise: number, userIds: string[]): Split[] {
-  const base = Math.floor(totalPaise / userIds.length);
-  const extra = totalPaise - base * userIds.length;
-  return userIds.map((user, i) => ({ user, owedPaise: base + (i < extra ? 1 : 0) }));
+  const owed = allocateProportional(totalPaise, userIds.map(() => 1));
+  return userIds.map((user, i) => ({ user, owedPaise: owed[i] }));
 }
 
 type ExpenseLike = { paidBy: unknown; amountPaise: number; splits: { user: unknown; owedPaise: number }[] };

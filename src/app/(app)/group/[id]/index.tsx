@@ -24,6 +24,8 @@ import {
 } from '@/lib/groups';
 import { formatINR } from '@/lib/money';
 
+const SPLIT_NOTE = { equal: '', exact: ' · exact amounts', percent: ' · by percentage', shares: ' · by shares' } as const;
+
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
 function BalanceCard({ data, myId, onSettle }: { data: Balances; myId: string; onSettle: (debt: Balances['debts'][number]) => void }) {
@@ -75,6 +77,7 @@ function ExpenseRow({ expense, myId, canDelete, onDelete }: {
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
           {payer} paid {formatINR(expense.amountPaise)} · {shortDate(expense.date)}
+          {SPLIT_NOTE[expense.splitType]}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {myShareLine(expense, myId)}

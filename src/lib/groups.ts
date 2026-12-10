@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { User } from '@/context/session';
 import { api } from '@/lib/api';
+import type { SplitPayload, SplitType } from '@/lib/split';
 
 export type Group = {
   id: string;
@@ -17,6 +18,7 @@ export type Expense = {
   id: string;
   description: string;
   amountPaise: number;
+  splitType: SplitType;
   paidBy: LiteUser;
   splits: { user: LiteUser; owedPaise: number }[];
   date: string;
@@ -42,7 +44,7 @@ export type Settlement = {
 
 export type NewSettlement = { from: string; to: string; amountPaise: number };
 
-export type NewExpense = { description: string; amountPaise: number; paidBy: string; participants: string[] };
+export type NewExpense = { description: string; amountPaise: number; paidBy: string } & SplitPayload;
 
 export const groupKeys = {
   all: ['groups'] as const,

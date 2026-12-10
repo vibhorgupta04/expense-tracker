@@ -1,5 +1,7 @@
 import { Schema, Types, model } from "mongoose";
 
+export const SPLIT_TYPES = ["equal", "exact", "percent", "shares"] as const;
+
 const splitSchema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -16,7 +18,7 @@ const expenseSchema = new Schema(
     // Total in paise (integer)
     amountPaise: { type: Number, required: true, min: 1 },
     paidBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    splitType: { type: String, enum: ["equal"], default: "equal" },
+    splitType: { type: String, enum: SPLIT_TYPES, default: "equal" },
     splits: { type: [splitSchema], required: true },
     date: { type: Date, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -36,6 +38,7 @@ export const toPublicExpense = (e: {
   _id: unknown;
   description: string;
   amountPaise: number;
+  splitType?: string | null;
   paidBy: Named;
   splits: { user: Named; owedPaise: number }[];
   date: Date;
@@ -44,6 +47,7 @@ export const toPublicExpense = (e: {
   id: String(e._id),
   description: e.description,
   amountPaise: e.amountPaise,
+  splitType: e.splitType ?? "equal",
   paidBy: toLiteUser(e.paidBy),
   splits: e.splits.map((s) => ({ user: toLiteUser(s.user), owedPaise: s.owedPaise })),
   date: e.date,

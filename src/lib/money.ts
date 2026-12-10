@@ -26,6 +26,25 @@ export function formatINR(paise: number) {
   });
 }
 
+/**
+ * Splits `totalPaise` in proportion to `weights` (largest-remainder method), so the shares always add up exactly.
+ * Keep in sync with server/src/utils/money.ts, which is what actually decides the amounts.
+ */
+export function allocateProportional(totalPaise: number, weights: number[]): number[] {
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const shares = weights.map((w) => Math.floor((totalPaise * w) / totalWeight));
+  const remainders = weights.map((w, i) => ({ i, r: (totalPaise * w) % totalWeight }));
+
+  let leftover = totalPaise - shares.reduce((a, b) => a + b, 0);
+  remainders.sort((a, b) => b.r - a.r || a.i - b.i);
+  for (const { i } of remainders) {
+    if (leftover <= 0) break;
+    shares[i] += 1;
+    leftover -= 1;
+  }
+  return shares;
+}
+
 /** Smallest and largest share when `totalPaise` is split equally between `people` (they differ by at most 1 paisa). */
 export function equalShareRange(totalPaise: number, people: number) {
   const low = Math.floor(totalPaise / people);
