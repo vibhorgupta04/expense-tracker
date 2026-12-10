@@ -11,12 +11,22 @@ import { Spacing } from '@/constants/theme';
 import { useSession } from '@/context/session';
 import { confirm } from '@/lib/confirm';
 import { errorMessage } from '@/lib/error-message';
-import { useBalances, useDeleteExpense, useExpenses, useGroup, type Balances, type Expense } from '@/lib/groups';
+import {
+  useBalances,
+  useDeleteExpense,
+  useDeleteSettlement,
+  useExpenses,
+  useGroup,
+  useSettlements,
+  type Balances,
+  type Expense,
+  type Settlement,
+} from '@/lib/groups';
 import { formatINR } from '@/lib/money';
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
-function BalanceCard({ data, myId }: { data: Balances; myId: string }) {
+function BalanceCard({ data, myId, onSettle }: { data: Balances; myId: string; onSettle: (debt: Balances['debts'][number]) => void }) {
   const mine = data.balances.find((b) => b.user.id === myId)?.netPaise ?? 0;
   const who = (u: { id: string; name: string }, you: string) => (u.id === myId ? you : u.name);
 
@@ -25,11 +35,17 @@ function BalanceCard({ data, myId }: { data: Balances; myId: string }) {
       <ThemedText type="smallBold">
         {mine > 0 ? `You are owed ${formatINR(mine)}` : mine < 0 ? `You owe ${formatINR(-mine)}` : "You're all settled up"}
       </ThemedText>
-      {data.debts.map((d) => (
-        <ThemedText key={`${d.from.id}-${d.to.id}`} type="small" themeColor="textSecondary">
-          {who(d.from, 'You')} {d.from.id === myId ? 'owe' : 'owes'} {who(d.to, 'you')} {formatINR(d.amountPaise)}
-        </ThemedText>
-      ))}
+      {data.debts.map((d) => {
+        const involvesMe = d.from.id === myId || d.to.id === myId;
+        return (
+          <View key={`${d.from.id}-${d.to.id}`} style={styles.debtRow}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+              {who(d.from, 'You')} {d.from.id === myId ? 'owe' : 'owes'} {who(d.to, 'you')} {formatINR(d.amountPaise)}
+            </ThemedText>
+            {involvesMe && <Button title="Settle" variant="secondary" onPress={() => onSettle(d)} style={styles.smallButton} />}
+          </View>
+        );
+      })}
     </ThemedView>
   );
 }
@@ -69,13 +85,33 @@ function ExpenseRow({ expense, myId, canDelete, onDelete }: {
   );
 }
 
+function PaymentRow({ payment, myId, canUndo, onUndo }: { payment: Settlement; myId: string; canUndo: boolean; onUndo: () => void }) {
+  const name = (u: { id: string; name: string }) => (u.id === myId ? 'You' : u.name);
+
+  return (
+    <ThemedView type="backgroundElement" style={styles.expenseRow}>
+      <View style={styles.expenseText}>
+        <ThemedText type="default" numberOfLines={2}>
+          {name(payment.from)} paid {name(payment.to)} {formatINR(payment.amountPaise)}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {shortDate(payment.date)}
+        </ThemedText>
+      </View>
+      {canUndo && <Button title="Undo" variant="secondary" onPress={onUndo} style={styles.smallButton} />}
+    </ThemedView>
+  );
+}
+
 export default function GroupOverviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useSession();
   const group = useGroup(id);
   const expenses = useExpenses(id);
   const balances = useBalances(id);
+  const settlements = useSettlements(id);
   const deleteExpense = useDeleteExpense(id);
+  const deleteSettlement = useDeleteSettlement(id);
 
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -102,7 +138,7 @@ export default function GroupOverviewScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([group.refetch(), expenses.refetch(), balances.refetch()]);
+    await Promise.all([group.refetch(), expenses.refetch(), balances.refetch(), settlements.refetch()]);
     setRefreshing(false);
   }
 
@@ -116,19 +152,39 @@ export default function GroupOverviewScreen() {
     }
   }
 
+  async function onUndo(payment: Settlement) {
+    if (!(await confirm('Undo payment', `Remove the payment of ${formatINR(payment.amountPaise)}? Balances will update.`, 'Undo'))) return;
+    setActionError(null);
+    try {
+      await deleteSettlement.mutateAsync(payment.id);
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }
+
+  function onSettle(debt: Balances['debts'][number]) {
+    router.push({
+      pathname: '/group/[id]/settle-up',
+      params: { id, from: debt.from.id, to: debt.to.id, amountPaise: String(debt.amountPaise) },
+    });
+  }
+
   return (
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
       <Stack.Screen options={{ title: group.data.name }} />
 
-      {balances.data && <BalanceCard data={balances.data} myId={myId} />}
+      {balances.data && <BalanceCard data={balances.data} myId={myId} onSettle={onSettle} />}
       {balances.error && !balances.data && <ErrorText>{errorMessage(balances.error)}</ErrorText>}
 
       <View style={styles.actions}>
         <Link href={{ pathname: '/group/[id]/add-expense', params: { id } }} asChild>
-          <Button title="Add expense" style={styles.flex} />
+          <Button title="Add expense" style={styles.action} />
+        </Link>
+        <Link href={{ pathname: '/group/[id]/settle-up', params: { id } }} asChild>
+          <Button title="Settle up" variant="secondary" style={styles.action} />
         </Link>
         <Link href={{ pathname: '/group/[id]/members', params: { id } }} asChild>
-          <Button title={`Members · ${group.data.members.length}`} variant="secondary" style={styles.flex} />
+          <Button title={`Members · ${group.data.members.length}`} variant="secondary" style={styles.action} />
         </Link>
       </View>
 
@@ -156,6 +212,21 @@ export default function GroupOverviewScreen() {
           />
         ))
       )}
+
+      {settlements.data && settlements.data.length > 0 && (
+        <>
+          <ThemedText type="smallBold">Payments</ThemedText>
+          {settlements.data.map((payment) => (
+            <PaymentRow
+              key={payment.id}
+              payment={payment}
+              myId={myId}
+              canUndo={isOwner || payment.createdBy === myId}
+              onUndo={() => onUndo(payment)}
+            />
+          ))}
+        </>
+      )}
     </Screen>
   );
 }
@@ -164,7 +235,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { paddingVertical: Spacing.five },
   card: { gap: Spacing.one, padding: Spacing.three, borderRadius: Spacing.three },
-  actions: { flexDirection: 'row', gap: Spacing.two },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  action: { flexGrow: 1, flexBasis: 140 },
+  debtRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   expenseRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three },
   expenseText: { flex: 1, gap: Spacing.half },
   smallButton: { minHeight: 36, paddingHorizontal: Spacing.three },

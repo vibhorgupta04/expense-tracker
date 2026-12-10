@@ -2,6 +2,7 @@ import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { Expense } from "../models/Expense.js";
+import { Settlement } from "../models/Settlement.js";
 import { Group, MAX_GROUP_MEMBERS, MEMBER_FIELDS, toPublicGroup } from "../models/Group.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../utils/httpError.js";
@@ -9,10 +10,12 @@ import { memberGroup, objectId } from "../utils/group-access.js";
 import { findUserByIdentifier } from "../utils/identifier.js";
 import { groupNets } from "../services/balances.js";
 import { expensesRouter } from "./expenses.js";
+import { settlementsRouter } from "./settlements.js";
 
 export const groupsRouter = Router();
 groupsRouter.use(requireAuth);
 groupsRouter.use("/:id", expensesRouter);
+groupsRouter.use("/:id", settlementsRouter);
 
 const identifierSchema = z.string().trim().min(1, "Enter an email or mobile number");
 
@@ -31,6 +34,10 @@ async function resolveUserId(identifier: string) {
   }
   return user._id;
 }
+
+// A group and everything recorded in it
+const deleteGroupData = (groupId: Types.ObjectId) =>
+  Promise.all([Group.deleteOne({ _id: groupId }), Expense.deleteMany({ groupId }), Settlement.deleteMany({ groupId })]);
 
 const present = (group: Awaited<ReturnType<typeof memberGroup>>) =>
   toPublicGroup(group as unknown as Parameters<typeof toPublicGroup>[0]);
@@ -91,7 +98,7 @@ groupsRouter.delete("/:id/members/:userId", async (req, res) => {
 
   const remaining = group.members.filter((m) => String(m._id) !== targetId);
   if (remaining.length === 0) {
-    await Promise.all([Group.deleteOne({ _id: group._id }), Expense.deleteMany({ groupId: group._id })]);
+    await deleteGroupData(group._id);
   } else {
     // If the creator leaves, ownership passes to the longest-standing remaining member.
     const createdBy = String(group.createdBy) === targetId ? remaining[0]._id : group.createdBy;
@@ -103,6 +110,6 @@ groupsRouter.delete("/:id/members/:userId", async (req, res) => {
 groupsRouter.delete("/:id", async (req, res) => {
   const group = await memberGroup(req.params.id, req.userId!);
   if (String(group.createdBy) !== req.userId) throw new HttpError(403, "Only the group creator can delete the group");
-  await Promise.all([Group.deleteOne({ _id: group._id }), Expense.deleteMany({ groupId: group._id })]);
+  await deleteGroupData(group._id);
   res.status(204).end();
 });

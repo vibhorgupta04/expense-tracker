@@ -10,6 +10,12 @@ export function parseRupees(input: string): number | null {
   return paise > 0 && paise <= 1_000_000_000 ? paise : null;
 }
 
+/** Paise -> text for an amount field, e.g. 3333 -> "33.33", 5000 -> "50". */
+export function paiseToInput(paise: number) {
+  const fraction = String(paise % 100).padStart(2, '0');
+  return fraction === '00' ? String(Math.floor(paise / 100)) : `${Math.floor(paise / 100)}.${fraction}`;
+}
+
 export function formatINR(paise: number) {
   const whole = paise % 100 === 0;
   return (paise / 100).toLocaleString('en-IN', {

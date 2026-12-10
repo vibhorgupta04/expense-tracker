@@ -30,6 +30,18 @@ export type Balances = {
   debts: { from: LiteUser; to: LiteUser; amountPaise: number }[];
 };
 
+export type Settlement = {
+  id: string;
+  /** `from` paid `to`, outside the app (cash, UPI...). */
+  from: LiteUser;
+  to: LiteUser;
+  amountPaise: number;
+  date: string;
+  createdBy: string;
+};
+
+export type NewSettlement = { from: string; to: string; amountPaise: number };
+
 export type NewExpense = { description: string; amountPaise: number; paidBy: string; participants: string[] };
 
 export const groupKeys = {
@@ -37,6 +49,7 @@ export const groupKeys = {
   detail: (id: string) => ['groups', id] as const,
   expenses: (id: string) => ['groups', id, 'expenses'] as const,
   balances: (id: string) => ['groups', id, 'balances'] as const,
+  settlements: (id: string) => ['groups', id, 'settlements'] as const,
 };
 
 export function useGroups() {
@@ -122,6 +135,30 @@ export function useDeleteExpense(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (expenseId: string) => api(`/groups/${groupId}/expenses/${expenseId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+  });
+}
+
+export function useSettlements(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.settlements(groupId),
+    queryFn: async () => (await api<{ settlements: Settlement[] }>(`/groups/${groupId}/settlements`)).settlements,
+  });
+}
+
+export function useRecordSettlement(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewSettlement) =>
+      (await api<{ settlement: Settlement }>(`/groups/${groupId}/settlements`, { method: 'POST', body: input })).settlement,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+  });
+}
+
+export function useDeleteSettlement(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settlementId: string) => api(`/groups/${groupId}/settlements/${settlementId}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
   });
 }

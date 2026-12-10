@@ -1,12 +1,16 @@
 import type { Types } from "mongoose";
 import { Expense, toLiteUser } from "../models/Expense.js";
+import { Settlement } from "../models/Settlement.js";
 import { User } from "../models/User.js";
 import { netBalances, simplifyDebts } from "../utils/money.js";
 
-/** Net balance per user id for a group, from its expenses. */
+/** Net balance per user id for a group, from its expenses and settlements. */
 export async function groupNets(groupId: Types.ObjectId) {
-  const expenses = await Expense.find({ groupId }).select("paidBy amountPaise splits").lean();
-  return netBalances(expenses);
+  const [expenses, settlements] = await Promise.all([
+    Expense.find({ groupId }).select("paidBy amountPaise splits").lean(),
+    Settlement.find({ groupId }).select("from to amountPaise").lean(),
+  ]);
+  return netBalances(expenses, settlements);
 }
 
 /** Balances and a short list of "who pays whom", with names (including people who have since left). */

@@ -12,13 +12,22 @@ export function splitEqual(totalPaise: number, userIds: string[]): Split[] {
 
 type ExpenseLike = { paidBy: unknown; amountPaise: number; splits: { user: unknown; owedPaise: number }[] };
 
-/** Net balance per user: positive = is owed money, negative = owes money. Always sums to zero. */
-export function netBalances(expenses: ExpenseLike[]): Map<string, number> {
+type SettlementLike = { from: unknown; to: unknown; amountPaise: number };
+
+/**
+ * Net balance per user: positive = is owed money, negative = owes money. Always sums to zero.
+ * A settlement (from paid to) moves both people towards zero.
+ */
+export function netBalances(expenses: ExpenseLike[], settlements: SettlementLike[] = []): Map<string, number> {
   const nets = new Map<string, number>();
   const add = (user: unknown, delta: number) => nets.set(String(user), (nets.get(String(user)) ?? 0) + delta);
   for (const e of expenses) {
     add(e.paidBy, e.amountPaise);
     for (const s of e.splits) add(s.user, -s.owedPaise);
+  }
+  for (const s of settlements) {
+    add(s.from, s.amountPaise);
+    add(s.to, -s.amountPaise);
   }
   return nets;
 }
