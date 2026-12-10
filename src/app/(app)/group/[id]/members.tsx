@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
@@ -40,7 +40,7 @@ function MemberRow({ member, isMe, isOwner, canRemove, onRemove }: {
   );
 }
 
-export default function GroupScreen() {
+export default function MembersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useSession();
   const { data: group, isPending, error } = useGroup(id);
@@ -116,8 +116,6 @@ export default function GroupScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: group.name }} />
-
       <ThemedText type="smallBold">Members · {group.members.length}</ThemedText>
       {group.members.map((member) => (
         <MemberRow

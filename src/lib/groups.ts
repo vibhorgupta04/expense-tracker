@@ -11,9 +11,32 @@ export type Group = {
   createdAt: string;
 };
 
+export type LiteUser = { id: string; name: string };
+
+export type Expense = {
+  id: string;
+  description: string;
+  amountPaise: number;
+  paidBy: LiteUser;
+  splits: { user: LiteUser; owedPaise: number }[];
+  date: string;
+  createdBy: string;
+};
+
+export type Balances = {
+  /** Positive = is owed money, negative = owes money. */
+  balances: { user: LiteUser; netPaise: number }[];
+  /** A short list of payments that would settle everyone. */
+  debts: { from: LiteUser; to: LiteUser; amountPaise: number }[];
+};
+
+export type NewExpense = { description: string; amountPaise: number; paidBy: string; participants: string[] };
+
 export const groupKeys = {
   all: ['groups'] as const,
   detail: (id: string) => ['groups', id] as const,
+  expenses: (id: string) => ['groups', id, 'expenses'] as const,
+  balances: (id: string) => ['groups', id, 'balances'] as const,
 };
 
 export function useGroups() {
@@ -68,5 +91,37 @@ export function useDeleteGroup(groupId: string) {
   return useMutation({
     mutationFn: () => api(`/groups/${groupId}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.all }),
+  });
+}
+
+export function useExpenses(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.expenses(groupId),
+    queryFn: async () => (await api<{ expenses: Expense[] }>(`/groups/${groupId}/expenses`)).expenses,
+  });
+}
+
+export function useBalances(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.balances(groupId),
+    queryFn: () => api<Balances>(`/groups/${groupId}/balances`),
+  });
+}
+
+// Adding or deleting an expense changes the list and the balances, so refresh everything for the group.
+export function useAddExpense(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewExpense) =>
+      (await api<{ expense: Expense }>(`/groups/${groupId}/expenses`, { method: 'POST', body: input })).expense,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+  });
+}
+
+export function useDeleteExpense(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (expenseId: string) => api(`/groups/${groupId}/expenses/${expenseId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
   });
 }

@@ -1,13 +1,18 @@
 import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
+import { Expense } from "../models/Expense.js";
 import { Group, MAX_GROUP_MEMBERS, MEMBER_FIELDS, toPublicGroup } from "../models/Group.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../utils/httpError.js";
+import { memberGroup, objectId } from "../utils/group-access.js";
 import { findUserByIdentifier } from "../utils/identifier.js";
+import { groupNets } from "../services/balances.js";
+import { expensesRouter } from "./expenses.js";
 
 export const groupsRouter = Router();
 groupsRouter.use(requireAuth);
+groupsRouter.use("/:id", expensesRouter);
 
 const identifierSchema = z.string().trim().min(1, "Enter an email or mobile number");
 
@@ -19,24 +24,12 @@ const createSchema = z.object({
 
 const addMemberSchema = z.object({ identifier: identifierSchema });
 
-function objectId(value: string, notFound = "Group not found") {
-  if (!Types.ObjectId.isValid(value)) throw new HttpError(404, notFound);
-  return new Types.ObjectId(value);
-}
-
 async function resolveUserId(identifier: string) {
   const user = await findUserByIdentifier(identifier);
   if (!user) {
     throw new HttpError(404, `No account found for "${identifier}". Ask them to sign up first.`);
   }
   return user._id;
-}
-
-/** Loads a group the caller belongs to. Non-members get 404 so group ids don't leak. */
-async function memberGroup(groupId: string, userId: string) {
-  const group = await Group.findOne({ _id: objectId(groupId), members: userId }).populate("members", MEMBER_FIELDS);
-  if (!group) throw new HttpError(404, "Group not found");
-  return group;
 }
 
 const present = (group: Awaited<ReturnType<typeof memberGroup>>) =>
@@ -91,9 +84,14 @@ groupsRouter.delete("/:id/members/:userId", async (req, res) => {
   if (!group.members.some((m) => String(m._id) === targetId)) throw new HttpError(404, "Member not found");
   if (!isSelf && String(group.createdBy) !== req.userId) throw new HttpError(403, "Only the group creator can remove members");
 
+  const net = (await groupNets(group._id)).get(targetId) ?? 0;
+  if (net !== 0) {
+    throw new HttpError(409, isSelf ? "You have an unsettled balance in this group. Settle up before leaving." : "This member has an unsettled balance. They need to settle up first.");
+  }
+
   const remaining = group.members.filter((m) => String(m._id) !== targetId);
   if (remaining.length === 0) {
-    await Group.deleteOne({ _id: group._id });
+    await Promise.all([Group.deleteOne({ _id: group._id }), Expense.deleteMany({ groupId: group._id })]);
   } else {
     // If the creator leaves, ownership passes to the longest-standing remaining member.
     const createdBy = String(group.createdBy) === targetId ? remaining[0]._id : group.createdBy;
@@ -105,6 +103,6 @@ groupsRouter.delete("/:id/members/:userId", async (req, res) => {
 groupsRouter.delete("/:id", async (req, res) => {
   const group = await memberGroup(req.params.id, req.userId!);
   if (String(group.createdBy) !== req.userId) throw new HttpError(403, "Only the group creator can delete the group");
-  await Group.deleteOne({ _id: group._id });
+  await Promise.all([Group.deleteOne({ _id: group._id }), Expense.deleteMany({ groupId: group._id })]);
   res.status(204).end();
 });

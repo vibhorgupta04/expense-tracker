@@ -8,7 +8,9 @@ export default function AppLayout() {
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="group/new" options={{ title: 'New group' }} />
-      <Stack.Screen name="group/[id]" options={{ title: 'Group' }} />
+      <Stack.Screen name="group/[id]/index" options={{ title: 'Group' }} />
+      <Stack.Screen name="group/[id]/members" options={{ title: 'Members' }} />
+      <Stack.Screen name="group/[id]/add-expense" options={{ title: 'Add expense' }} />
     </Stack>
   );
 }
