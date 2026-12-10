@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
-
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AppearanceProvider } from '@/context/appearance';
 import { SessionProvider, useSession } from '@/context/session';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { queryClient } from '@/lib/query-client';
 
 SplashScreen.preventAutoHideAsync();
@@ -29,6 +29,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  return (
+    <AppearanceProvider>
+      <ThemedRoot />
+    </AppearanceProvider>
+  );
+}
+
+function ThemedRoot() {
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
