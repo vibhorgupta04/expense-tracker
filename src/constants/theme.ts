@@ -9,22 +9,50 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    primary: '#208AEF',
-    danger: '#D92D20',
+    // Main text. A very dark navy instead of pure black, which is softer on the eyes.
+    text: '#0F172A',
+    // Less important text: captions, timestamps, hints.
+    textSecondary: '#475569',
+
+    // The main screen background.
+    background: '#FFFFFF',
+    // Cards, input boxes, list items: anything that sits "on top" of the background.
+    backgroundElement: '#F1F5F9',
+    // A pressed or selected item (for example, the active row in a list).
+    backgroundSelected: '#E2E8F0',
+    // Thin lines around cards and inputs, and dividers between rows.
+    border: '#E2E8F0',
+
+    // Brand color: main buttons, active tab icons, toggles.
+    primary: '#0F766E',
+    // Text or icons placed ON TOP of a primary-colored button.
+    onPrimary: '#FFFFFF',
+    // Text links like "Forgot password?".
+    link: '#0F766E',
+
+    // Status colors for messages like "Saved", "Low storage", "Delete account".
+    success: '#15803D',
+    warning: '#B45309',
+    danger: '#DC2626',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    primary: '#208AEF',
-    danger: '#F97066',
+    text: '#F1F5F9',
+    textSecondary: '#94A3B8',
+
+    background: '#0F172A',
+    backgroundElement: '#1E293B',
+    backgroundSelected: '#334155',
+    border: '#334155',
+
+    // Same bold teal as light mode, so buttons look the same in both modes.
+    primary: '#0F766E',
+    onPrimary: '#FFFFFF',
+    // A lighter teal for text links, so they're easy to read on the dark background.
+    link: '#2DD4BF',
+
+    success: '#4ADE80',
+    warning: '#FBBF24',
+    danger: '#F87171',
   },
 } as const;
 
