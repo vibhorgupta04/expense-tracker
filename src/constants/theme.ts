@@ -34,6 +34,10 @@ export const Colors = {
     success: '#15803D',
     warning: '#B45309',
     danger: '#DC2626',
+
+    // Money: someone owes you (green), you owe someone (orange).
+    owed: '#15803D',
+    owe: '#C2410C',
   },
   dark: {
     text: '#F1F5F9',
@@ -53,6 +57,9 @@ export const Colors = {
     success: '#4ADE80',
     warning: '#FBBF24',
     danger: '#F87171',
+
+    owed: '#4ADE80',
+    owe: '#FB923C',
   },
 } as const;
 

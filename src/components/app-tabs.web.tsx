@@ -20,8 +20,14 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="groups" href="/" asChild>
+          <TabTrigger name="friends" href="/" asChild>
+            <TabButton>Friends</TabButton>
+          </TabTrigger>
+          <TabTrigger name="groups" href="/groups" asChild>
             <TabButton>Groups</TabButton>
+          </TabTrigger>
+          <TabTrigger name="activity" href="/activity" asChild>
+            <TabButton>Activity</TabButton>
           </TabTrigger>
           <TabTrigger name="account" href="/account" asChild>
             <TabButton>Account</TabButton>

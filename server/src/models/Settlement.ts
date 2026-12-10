@@ -16,6 +16,8 @@ const settlementSchema = new Schema(
 );
 
 settlementSchema.index({ groupId: 1, date: -1 });
+// Activity feed: newest additions first
+settlementSchema.index({ groupId: 1, createdAt: -1 });
 
 export const Settlement = model("Settlement", settlementSchema);
 

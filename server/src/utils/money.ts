@@ -71,3 +71,28 @@ export function simplifyDebts(nets: Map<string, number>): Debt[] {
   }
   return debts;
 }
+
+/**
+ * What each other person owes `me` directly, from expenses and payments: positive = they owe me,
+ * negative = I owe them. Only pairs that share an expense or a payment appear. Unlike `simplifyDebts`,
+ * this never moves debt between people, so it shows who actually paid for whom.
+ */
+export function pairwiseBalances(me: string, expenses: ExpenseLike[], settlements: SettlementLike[] = []): Map<string, number> {
+  const owed = new Map<string, number>();
+  const add = (other: unknown, delta: number) => owed.set(String(other), (owed.get(String(other)) ?? 0) + delta);
+
+  for (const e of expenses) {
+    if (String(e.paidBy) === me) {
+      for (const s of e.splits) if (String(s.user) !== me) add(s.user, s.owedPaise);
+    } else {
+      const mine = e.splits.find((s) => String(s.user) === me);
+      if (mine) add(e.paidBy, -mine.owedPaise);
+    }
+  }
+  // Paying someone moves the pair towards zero, the same way as in `netBalances`.
+  for (const s of settlements) {
+    if (String(s.from) === me) add(s.to, s.amountPaise);
+    else if (String(s.to) === me) add(s.from, -s.amountPaise);
+  }
+  return owed;
+}

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { User } from '@/context/session';
 import { api } from '@/lib/api';
+import { invalidateSummaries } from '@/lib/friends';
 import type { SplitPayload, SplitType } from '@/lib/split';
 
 export type Group = {
@@ -76,7 +77,7 @@ export function useCreateGroup() {
       (await api<{ group: Group }>('/groups', { method: 'POST', body: input })).group,
     onSuccess: (group) => {
       queryClient.setQueryData(groupKeys.detail(group.id), group);
-      return queryClient.invalidateQueries({ queryKey: groupKeys.all, exact: true });
+      return Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.all, exact: true }), invalidateSummaries(queryClient)]);
     },
   });
 }
@@ -88,7 +89,7 @@ export function useAddMember(groupId: string) {
       (await api<{ group: Group }>(`/groups/${groupId}/members`, { method: 'POST', body: { identifier } })).group,
     onSuccess: (group) => {
       queryClient.setQueryData(groupKeys.detail(groupId), group);
-      return queryClient.invalidateQueries({ queryKey: groupKeys.all, exact: true });
+      return Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.all, exact: true }), invalidateSummaries(queryClient)]);
     },
   });
 }
@@ -98,7 +99,7 @@ export function useRemoveMember(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => api(`/groups/${groupId}/members/${userId}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.all }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.all }), invalidateSummaries(queryClient)]),
   });
 }
 
@@ -106,7 +107,7 @@ export function useDeleteGroup(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api(`/groups/${groupId}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.all }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.all }), invalidateSummaries(queryClient)]),
   });
 }
 
@@ -130,7 +131,7 @@ export function useAddExpense(groupId: string) {
   return useMutation({
     mutationFn: async (input: NewExpense) =>
       (await api<{ expense: Expense }>(`/groups/${groupId}/expenses`, { method: 'POST', body: input })).expense,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }), invalidateSummaries(queryClient)]),
   });
 }
 
@@ -150,7 +151,7 @@ export function useUpdateExpense(groupId: string, expenseId: string) {
   return useMutation({
     mutationFn: async (input: NewExpense) =>
       (await api<{ expense: Expense }>(`/groups/${groupId}/expenses/${expenseId}`, { method: 'PUT', body: input })).expense,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }), invalidateSummaries(queryClient)]),
   });
 }
 
@@ -158,7 +159,7 @@ export function useDeleteExpense(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (expenseId: string) => api(`/groups/${groupId}/expenses/${expenseId}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }), invalidateSummaries(queryClient)]),
   });
 }
 
@@ -174,7 +175,7 @@ export function useRecordSettlement(groupId: string) {
   return useMutation({
     mutationFn: async (input: NewSettlement) =>
       (await api<{ settlement: Settlement }>(`/groups/${groupId}/settlements`, { method: 'POST', body: input })).settlement,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }), invalidateSummaries(queryClient)]),
   });
 }
 
@@ -182,6 +183,6 @@ export function useDeleteSettlement(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (settlementId: string) => api(`/groups/${groupId}/settlements/${settlementId}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }), invalidateSummaries(queryClient)]),
   });
 }

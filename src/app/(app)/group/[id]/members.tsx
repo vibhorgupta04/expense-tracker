@@ -63,7 +63,7 @@ export default function MembersScreen() {
     return (
       <Screen>
         <ErrorText>{errorMessage(error)}</ErrorText>
-        <Button title="Back to groups" variant="secondary" onPress={() => router.replace('/')} />
+        <Button title="Back to groups" variant="secondary" onPress={() => router.replace('/groups')} />
       </Screen>
     );
   }
@@ -97,7 +97,7 @@ export default function MembersScreen() {
     setFormError(null);
     try {
       await removeMember.mutateAsync(user!.id);
-      router.replace('/');
+      router.replace('/groups');
     } catch (e) {
       setFormError(errorMessage(e));
     }
@@ -108,7 +108,7 @@ export default function MembersScreen() {
     setFormError(null);
     try {
       await deleteGroup.mutateAsync();
-      router.replace('/');
+      router.replace('/groups');
     } catch (e) {
       setFormError(errorMessage(e));
     }

@@ -141,7 +141,7 @@ export default function GroupOverviewScreen() {
     return (
       <Screen>
         <ErrorText>{errorMessage(group.error)}</ErrorText>
-        <Button title="Back to groups" variant="secondary" onPress={() => router.replace('/')} />
+        <Button title="Back to groups" variant="secondary" onPress={() => router.replace('/groups')} />
       </Screen>
     );
   }

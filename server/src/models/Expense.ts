@@ -29,6 +29,8 @@ const expenseSchema = new Schema(
 );
 
 expenseSchema.index({ groupId: 1, date: -1 });
+// Activity feed: newest additions first
+expenseSchema.index({ groupId: 1, createdAt: -1 });
 
 export const Expense = model("Expense", expenseSchema);
 
